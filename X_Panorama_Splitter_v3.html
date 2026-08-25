@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>X Panorama Splitter V3</title>
+<style>
+body{margin:0;background:#f5f5f7;color:#111;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:760px;margin:auto;padding:18px}
+h1{font-size:24px;margin:0 0 4px}.sub{color:#666;font-size:13px;margin-bottom:18px}
+.card{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 3px 14px #00000012}
+.pick{display:block;background:#111;color:#fff;text-align:center;padding:16px;border-radius:14px;font-weight:800}
+#file{display:none}.status{font-size:13px;color:#666;margin-top:10px}
+.preview{background:#eee;border-radius:12px;overflow:auto;padding:8px}
+.strip{display:flex;gap:3px;min-width:700px}
+.piece{position:relative;overflow:hidden;background:#ddd}
+.piece img{display:block;width:100%;height:100%;object-fit:cover}
+.n{position:absolute;left:6px;top:6px;background:#000c;color:#fff;border-radius:8px;padding:3px 7px;font-weight:800}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=number]{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+.downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{border:0;border-radius:12px;padding:12px;font-weight:800;background:#eef0f3}
+</style>
+</head>
+<body>
+<main>
+<h1>🖼️ X Panorama Splitter</h1>
+<div class="sub">①縦コマ ＋ ②〜④横コマ</div>
+
+<section class="card">
+<label class="pick" for="file">📷 イラストを選択</label>
+<input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/*">
+<div id="status" class="status">画像を選択してください。</div>
+</section>
+
+<section class="card">
+<div class="controls">
+<div><small>①の幅</small><input id="a" type="number" value="900" min="100"></div>
+<div><small>②〜④の幅</small><input id="b" type="number" value="1600" min="100"></div>
+</div>
+</section>
+
+<section class="card">
+<b>📱 横並びプレビュー</b>
+<div class="preview" style="margin-top:10px"><div id="strip" class="strip"></div></div>
+</section>
+
+<section class="card">
+<b>💾 保存</b>
+<div id="downloads" class="downloads" style="margin-top:10px"></div>
+</section>
+</main>
+
+<script>
+(function(){
+let image=null, canvases=[];
+const file=document.getElementById('file');
+const status=document.getElementById('status');
+const strip=document.getElementById('strip');
+const downloads=document.getElementById('downloads');
+const a=document.getElementById('a'), b=document.getElementById('b');
+
+file.addEventListener('change', function(e){
+  const f=e.target.files && e.target.files[0];
+  if(!f){return}
+  status.textContent='読み込み中…';
+  const url=URL.createObjectURL(f);
+  const im=new Image();
+  im.onload=function(){
+    image=im;
+    URL.revokeObjectURL(url);
+    status.textContent='✅ 読み込み完了：'+im.naturalWidth+' × '+im.naturalHeight+'px';
+    make();
+  };
+  im.onerror=function(){
+    URL.revokeObjectURL(url);
+    status.textContent='⚠️ この画像形式はブラウザで読み込めません。JPEG/PNGで試してください。';
+  };
+  im.src=url;
+});
+
+[a,b].forEach(el=>el.addEventListener('input',function(){if(image)make()}));
+
+function make(){
+  const x=Math.max(100,parseInt(a.value)||900);
+  const y=Math.max(100,parseInt(b.value)||1600);
+  const widths=[x,y,y,y], total=x+y*3;
+  canvases=[]; strip.innerHTML=''; downloads.innerHTML='';
+  let sourceX=0;
+
+  widths.forEach(function(w,i){
+    const sourceW=image.naturalWidth*w/total;
+    const c=document.createElement('canvas');
+    c.width=w; c.height=image.naturalHeight;
+    c.getContext('2d').drawImage(image,sourceX,0,sourceW,image.naturalHeight,0,0,w,image.naturalHeight);
+    sourceX+=sourceW;
+    canvases.push(c);
+
+    const box=document.createElement('div');
+    box.className='piece';
+    box.style.width=(w/total*100)+'%';
+    box.style.aspectRatio=w+'/'+image.naturalHeight;
+
+    const pic=document.createElement('img');
+    pic.src=c.toDataURL('image/jpeg',.95);
+    const n=document.createElement('span');
+    n.className='n'; n.textContent=i+1;
+    box.append(pic,n); strip.appendChild(box);
+
+    const btn=document.createElement('button');
+    btn.textContent='⬇️ '+(i+1)+'枚目';
+    btn.onclick=function(){save(c,'X_panorama_'+(i+1)+'.jpg')};
+    downloads.appendChild(btn);
+  });
+}
+function save(c,name){
+ c.toBlob(function(blob){
+   const u=URL.createObjectURL(blob);
+   const link=document.createElement('a');
+   link.href=u; link.download=name;
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+   setTimeout(function(){URL.revokeObjectURL(u)},2000);
+ },'image/jpeg',.95);
+}
+})();
+</script>
+</body>
+</html>
